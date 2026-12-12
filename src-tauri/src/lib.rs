@@ -166,6 +166,9 @@ pub(crate) struct AppState {
     /// The Audio page's preview: listening and drawing, nothing sent to the keyboard.
     #[cfg(windows)]
     pub(crate) audio_preview: Mutex<Option<audio::run::Handle>>,
+    /// Whether the main window is currently visible and not minimized.
+    #[cfg(windows)]
+    pub(crate) ui_visible: std::sync::atomic::AtomicBool,
     #[cfg(windows)]
     pub(crate) discord_status: Mutex<String>,
     #[cfg(windows)]
@@ -741,7 +744,13 @@ pub(crate) fn start_audio(app: &tauri::AppHandle, settings: audio::Settings) -> 
     let app = app.clone();
     let handle = audio::run::start(state.kb.clone(), open_keyboard, settings, true, move |ev| {
         let _ = match ev {
-            audio::run::Event::Frame(f) => app.emit("audio-frame", f),
+            audio::run::Event::Frame(f) => {
+                if app::ui_visible(&app) {
+                    app.emit("audio-frame", f)
+                } else {
+                    Ok(())
+                }
+            }
             audio::run::Event::Error(e) => app.emit("audio-error", e),
             audio::run::Event::Stopped => app.emit("audio-stopped", ()),
         };
@@ -796,7 +805,9 @@ async fn audio_preview(app: tauri::AppHandle, on: bool, settings: audio::Setting
         let app2 = app.clone();
         *slot = Some(audio::run::start(state.kb.clone(), open_keyboard, settings, false, move |ev| {
             if let audio::run::Event::Frame(f) = ev {
-                let _ = app2.emit("audio-frame", f);
+                if app::ui_visible(&app2) {
+                    let _ = app2.emit("audio-frame", f);
+                }
             }
         })?);
         Ok(())
@@ -842,10 +853,14 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
         .setup(|app| Ok(app::setup(app.handle())?))
-        .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+        .on_window_event(|window, event| match event {
+            tauri::WindowEvent::CloseRequested { api, .. } => {
                 app::on_close_requested(window, api);
             }
+            tauri::WindowEvent::Resized(_) => {
+                app::sync_window_visibility(window);
+            }
+            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             catalog, status, read_all, read_battery, set_effect, reset_palette, set_custom, set_device, set_keys,

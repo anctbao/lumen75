@@ -196,7 +196,13 @@ pub fn start_animation(app: &AppHandle) {
             let emitter = app.clone();
             *slot = Some(anim::run::start(state.kb.clone(), crate::open_keyboard, settings, idle, move |ev| {
                 let _ = match ev {
-                    anim::run::Event::Frame(f) => emitter.emit("anim-frame", f),
+                    anim::run::Event::Frame(f) => {
+                        if ui_visible(&emitter) {
+                            emitter.emit("anim-frame", f)
+                        } else {
+                            Ok(())
+                        }
+                    }
                     anim::run::Event::Error(e) => emitter.emit("anim-error", e),
                 };
             }));
@@ -594,7 +600,9 @@ fn start_league(app: &AppHandle) {
             Event::Started => return league_take(&app2),
             Event::Ended => league_give_back(&app2),
             Event::Frame(keys) => {
-                let _ = app2.emit("league-frame", keys);
+                if ui_visible(&app2) {
+                    let _ = app2.emit("league-frame", keys);
+                }
             }
             Event::Error(e) => {
                 let _ = app2.emit("league-error", e);
@@ -712,11 +720,21 @@ pub fn app_settings_set(app: AppHandle, change: AppSettingsChange) -> Result<App
 
 // ------------------------------------------------------------ window and tray
 
+pub(crate) fn ui_visible(app: &AppHandle) -> bool {
+    app.state::<AppState>().ui_visible.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub(crate) fn sync_window_visibility(window: &tauri::Window<Wry>) {
+    let visible = window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false);
+    window.app_handle().state::<AppState>().ui_visible.store(visible, std::sync::atomic::Ordering::Relaxed);
+}
+
 pub fn show_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
+        app.state::<AppState>().ui_visible.store(true, std::sync::atomic::Ordering::Relaxed);
     }
 }
 
@@ -867,7 +885,9 @@ fn start_discord(app: &AppHandle) {
                 notify_discord(&app2);
             }
             Event::Frame(keys) => {
-                let _ = app2.emit("discord-frame", keys);
+                if ui_visible(&app2) {
+                    let _ = app2.emit("discord-frame", keys);
+                }
             }
         }
     }));
@@ -965,6 +985,7 @@ pub fn on_close_requested(window: &tauri::Window<Wry>, api: &tauri::CloseRequest
     let to_tray = app.state::<AppState>().config.lock().map(|c| c.close_to_tray).unwrap_or(true);
     if to_tray {
         api.prevent_close();
+        app.state::<AppState>().ui_visible.store(false, std::sync::atomic::Ordering::Relaxed);
         let _ = window.hide();
     } else {
         quit(app);

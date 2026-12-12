@@ -170,6 +170,7 @@ export function AudioPage({ catalog }: { catalog: Catalog }) {
           </CardHeader>
           <CardContent className="grid gap-4">
             <Keyboard
+              live
               keys={catalog.keys}
               selected={new Set()}
               look={(i) => {

@@ -161,6 +161,7 @@ export function DiscordPage({ catalog }: { catalog: Catalog }) {
         <CardContent className="grid gap-2">
           {picking && <p className="text-sm">Click keys to add or take them out. Press Done when finished.</p>}
           <Keyboard
+            live={!picking}
             keys={catalog.keys}
             selected={new Set(picked)}
             onKey={picking ? pickKey : undefined}

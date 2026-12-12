@@ -231,6 +231,7 @@ function LeagueLighting({ catalog, onBack }: { catalog: Catalog; onBack: () => v
         <CardContent className="grid gap-2">
           {picking !== null && <p className="text-sm">Click keys in the order the bar should fill. Click a key again to take it out.</p>}
           <Keyboard
+            live={picking === null}
             keys={catalog.keys}
             selected={new Set(pickedKeys)}
             onKey={picking !== null ? (i) => pickKey(i) : undefined}

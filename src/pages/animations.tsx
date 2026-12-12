@@ -66,17 +66,24 @@ export function AnimationsPage({ catalog }: { catalog: Catalog }) {
   useEffect(() => {
     const t0 = performance.now();
     let busy = false;
-    const timer = window.setInterval(() => {
+    const tick = () => {
       const settings = latest.current;
-      if (!settings || busy || document.hidden) return;
+      if (!settings || busy || document.hidden || !document.hasFocus()) return;
       busy = true;
       api
         .animPreview(settings, KINDS.map((k) => k.id), (performance.now() - t0) / 1000)
         .then(setPreviews)
         .catch(() => {})
         .finally(() => (busy = false));
-    }, 80);
-    return () => window.clearInterval(timer);
+    };
+    const timer = window.setInterval(tick, 120);
+    window.addEventListener("focus", tick);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", tick);
+      document.removeEventListener("visibilitychange", tick);
+    };
   }, []);
 
   useEffect(() => {
@@ -212,6 +219,7 @@ export function AnimationsPage({ catalog }: { catalog: Catalog }) {
           </CardHeader>
           <CardContent>
             <Keyboard
+              live
               keys={catalog.keys}
               selected={new Set()}
               look={(i) => {

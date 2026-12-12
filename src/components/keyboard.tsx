@@ -23,13 +23,15 @@ interface Props {
   look?: (index: number) => KeyLook;
   /** Keys that can't be selected on this page. */
   disabled?: (index: number) => boolean;
+  /** Disable per-key CSS color transitions when streaming live frames. */
+  live?: boolean;
 }
 
 const VIEW = { x: 22, y: 22, w: 616, h: 247 };
 const KNOB = { cx: 617, cy: 43, r: 12 };
 
 /** The F75 drawn on a 75% grid. Click selects; Ctrl/Shift-click adds; with `onSelect`, drag to sweep. */
-export function Keyboard({ keys, selected, onKey, onSelect, look, disabled }: Props) {
+export function Keyboard({ keys, selected, onKey, onSelect, look, disabled, live }: Props) {
   const knob = keys.find((k) => k.name === "knob");
   // the sweep in progress: the selection it builds and whether it adds or takes keys out
   const sweep = useRef<{ next: Set<number>; remove: boolean } | null>(null);
@@ -97,7 +99,8 @@ export function Keyboard({ keys, selected, onKey, onSelect, look, disabled }: Pr
                 rx={5}
                 style={l.fill ? { fill: l.fill } : undefined}
                 className={cn(
-                  "stroke-[1.2] transition-colors",
+                  "stroke-[1.2]",
+                  !live && "transition-colors",
                   !l.fill && "fill-neutral-800",
                   l.tone === "changed" && !l.fill && "fill-amber-900/70",
                   l.tone === "off" && !l.fill && "fill-red-950",
