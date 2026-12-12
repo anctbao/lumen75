@@ -82,8 +82,16 @@ export function AudioPage({ catalog }: { catalog: Catalog }) {
   // while it's off the page still listens and draws (nothing reaches the keyboard)
   useEffect(() => {
     if (running) return;
-    api.audioPreview(true, settingsRef.current).catch(() => {});
-    return () => void api.audioPreview(false, settingsRef.current).catch(() => {});
+    const sync = () => {
+      if (document.hidden) void api.audioPreview(false, settingsRef.current).catch(() => {});
+      else void api.audioPreview(true, settingsRef.current).catch(() => {});
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      void api.audioPreview(false, settingsRef.current).catch(() => {});
+    };
   }, [running]);
 
   // settings changes reach the running stream at once, and are remembered

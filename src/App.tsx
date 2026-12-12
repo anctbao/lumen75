@@ -208,10 +208,24 @@ export default function App() {
 
   // what's lighting the keyboard (animations, audio, League), for the header
   useEffect(() => {
-    const check = () => api.playing().then(setPlaying).catch(() => {});
+    const check = () => {
+      if (document.hidden) return;
+      api
+        .playing()
+        .then((next) =>
+          setPlaying((prev) =>
+            prev?.kind === next?.kind && prev?.label === next?.label ? prev : next,
+          ),
+        )
+        .catch(() => {});
+    };
     check();
     const t = setInterval(check, 1500);
-    return () => clearInterval(t);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", check);
+    };
   }, []);
 
   const stopPlaying = async () => {
@@ -224,7 +238,9 @@ export default function App() {
 
   // device list and the official-app check; the keyboard itself is only touched by commands
   useEffect(() => {
-    const t = setInterval(() => !busyRef.current && refreshStatus(), 5000);
+    const t = setInterval(() => {
+      if (!document.hidden && !busyRef.current) refreshStatus();
+    }, 5000);
     return () => clearInterval(t);
   }, [refreshStatus]);
 
